@@ -1,0 +1,38 @@
+name: DeployHub Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+jobs:
+  release:
+    name: Package & Publish DeployHub Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build Release Bundle
+        run: |
+          VERSION="${GITHUB_REF_NAME:-v1.0.0}"
+          PKG_DIR="deployhub-${VERSION}"
+          mkdir -p "${PKG_DIR}"
+          rsync -a --exclude='.git' --exclude='.env' --exclude='__pycache__' \
+            --exclude='.pytest_cache' --exclude='.venv' \
+            . "${PKG_DIR}/"
+          chmod +x "${PKG_DIR}/install.sh" install.sh
+          tar -czf "deployhub-${VERSION}.tar.gz" "${PKG_DIR}"
+          sha256sum "deployhub-${VERSION}.tar.gz" install.sh > SHA256SUMS
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            deployhub-*.tar.gz
+            install.sh
+            SHA256SUMS
